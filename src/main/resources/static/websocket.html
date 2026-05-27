@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Painel de Fila - WebSocket</title>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+    <style>body { font-family: sans-serif; padding: 20px; }</style>
+</head>
+<body>
+<h1>Painel de Atendimento (WebSocket STOMP)</h1>
+
+<div style="background-color: #f0f8ff; padding: 10px; margin-bottom: 20px;">
+    <p>Status da Conexão: <strong id="status" style="color: red;">Desconectado</strong></p>
+    <p>Total de mensagens recebidas: <strong id="msgCount">0</strong></p>
+</div>
+
+<div style="border: 1px solid #ccc; padding: 15px;">
+    <h2>Status Atual</h2>
+    <p><strong>Tipo:</strong> <span id="tipo">-</span></p>
+    <p><strong>Última Senha Emitida:</strong> <span id="senha">-</span></p>
+    <p><strong>Número Chamado:</strong> <span id="chamado" style="font-size: 1.5em; color: green;">-</span></p>
+    <p><strong>Tempo Estimado:</strong> <span id="tempo">-</span> min</p>
+</div>
+
+<button onclick="simularChamada()" style="margin-top: 20px;">Simular Nova Chamada (Testar Broadcast)</button>
+
+<script>
+    let stompClient = null;
+    let msgCount = 0;
+
+    function connect() {
+        const socket = new SockJS('/ws-fila');
+        stompClient = Stomp.over(socket);
+        stompClient.debug = null; // Desativa logs do STOMP no console para manter limpo
+
+        stompClient.connect({}, function (frame) {
+            document.getElementById('status').innerText = 'Conectado';
+            document.getElementById('status').style.color = 'green';
+
+            // Inscreve no tópico de atualizações
+            stompClient.subscribe('/topic/atualizacoes', function (message) {
+                msgCount++;
+                document.getElementById('msgCount').innerText = msgCount;
+
+                const data = JSON.parse(message.body);
+                document.getElementById('tipo').innerText = data.tipo;
+                document.getElementById('senha').innerText = data.senha;
+                document.getElementById('chamado').innerText = data.numeroChamado;
+                document.getElementById('tempo').innerText = data.tempoEstimadoEspera;
+            });
+        }, function(error) {
+            document.getElementById('status').innerText = 'Desconectado';
+            document.getElementById('status').style.color = 'red';
+            // Tenta reconectar em caso de queda
+            setTimeout(connect, 5000);
+        });
+    }
+
+    // Função auxiliar para testar o fluxo enviando dados para o servidor
+    function simularChamada() {
+        if (stompClient && stompClient.connected) {
+            const simulacao = {
+                tipo: "Prioritário",
+                senha: "P005",
+                numeroChamado: "P002",
+                tempoEstimadoEspera: 5
+            };
+            stompClient.send("/app/chamar", {}, JSON.stringify(simulacao));
+        }
+    }
+
+    connect();
+</script>
+</body>
+</html>

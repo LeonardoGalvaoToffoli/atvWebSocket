@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Painel de Fila - Polling</title>
+    <style>body { font-family: sans-serif; padding: 20px; }</style>
+</head>
+<body>
+<h1>Painel de Atendimento (HTTP Polling)</h1>
+
+<div style="border: 1px solid #ccc; padding: 15px; margin-bottom: 20px;">
+    <h2>Status Atual</h2>
+    <p><strong>Tipo:</strong> <span id="tipo">-</span></p>
+    <p><strong>Última Senha Emitida:</strong> <span id="senha">-</span></p>
+    <p><strong>Número Chamado:</strong> <span id="chamado" style="font-size: 1.5em; color: blue;">-</span></p>
+    <p><strong>Tempo Estimado:</strong> <span id="tempo">-</span> min</p>
+</div>
+
+<div style="background-color: #f9f9f9; padding: 10px;">
+    <p>Requisições realizadas: <strong id="reqCount">0</strong></p>
+    <p>Atualizações reais (dados novos): <strong id="updateCount">0</strong></p>
+</div>
+
+<script>
+    let reqCount = 0;
+    let updateCount = 0;
+    let lastDataString = "";
+
+    async function fetchFila() {
+        reqCount++;
+        document.getElementById('reqCount').innerText = reqCount;
+
+        try {
+            const response = await fetch('/api/fila');
+            const data = await response.json();
+            const currentDataString = JSON.stringify(data);
+
+            if (currentDataString !== lastDataString) {
+                updateCount++;
+                document.getElementById('updateCount').innerText = updateCount;
+                lastDataString = currentDataString;
+
+                document.getElementById('tipo').innerText = data.tipo;
+                document.getElementById('senha').innerText = data.senha;
+                document.getElementById('chamado').innerText = data.numeroChamado;
+                document.getElementById('tempo').innerText = data.tempoEstimadoEspera;
+            }
+        } catch (error) {
+            console.error("Erro ao buscar dados:", error);
+        }
+    }
+
+    // Consulta a cada 3 segundos (3000 ms)
+    setInterval(fetchFila, 3000);
+    fetchFila(); // Chamada inicial
+</script>
+</body>
+</html>
